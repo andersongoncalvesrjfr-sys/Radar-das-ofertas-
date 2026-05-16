@@ -1,0 +1,9 @@
+{
+  "name": "Remix: Radar de Ofertas",
+  "description": "App de inteligência coletiva para monitoramento de preços em tempo real com geolocalização e gamificação.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ],
+  "majorCapabilities": []
+}

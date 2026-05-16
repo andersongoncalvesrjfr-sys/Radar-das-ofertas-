@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isVerifiedUser() { return isSignedIn() && request.auth.token.email_verified == true; }
+
+    // Domain Helpers
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+        && data.displayName is string && data.displayName.size() <= 50
+        && data.xp is int && data.xp >= 0
+        && data.level is string && data.level.size() <= 20
+        && data.email is string && data.email.size() <= 100
+        && data.keys().hasAll(['uid', 'displayName', 'email', 'xp', 'level', 'createdAt'])
+        && data.keys().size() == 6;
+    }
+
+    function isValidOffer(data) {
+      return data.storeId is string && isValidId(data.storeId)
+        && data.productName is string && data.productName.size() <= 100
+        && data.storeName is string && data.storeName.size() <= 100
+        && data.category in ['Alimentação', 'Bebidas', 'Higiene', 'Outros']
+        && data.neighborhood in ['Centro', 'UFV', 'Ramos', 'João Brás', 'Clélia', 'Outros']
+        && data.price is number && data.price >= 0
+        && data.creatorId == request.auth.uid
+        && data.signal in ['green', 'yellow', 'grey']
+        && data.createdAt == request.time
+        && data.upVotes is int && data.upVotes >= 0
+        && data.downVotes is int && data.downVotes >= 0
+        && data.reports is int && data.reports >= 0
+        && (data.get('photoUrl', null) == null || (data.photoUrl is string && data.photoUrl.size() <= 1000))
+        && data.keys().hasAll(['storeId', 'storeName', 'productName', 'category', 'neighborhood', 'price', 'creatorId', 'createdAt', 'signal', 'upVotes', 'downVotes', 'reports', 'expiresAt'])
+        && data.keys().size() >= 13 && data.keys().size() <= 14;
+    }
+
+    function isValidVerification(data, offerId) {
+      return data.offerId == offerId
+        && data.userId == request.auth.uid
+        && data.vote in ['up', 'down', 'out']
+        && data.createdAt == request.time;
+    }
+
+    // User Collection
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); 
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && (
+        // Action: Update Profile (User can only change name, others are system/automated)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'xp', 'level']) && isValidUser(incoming()))
+      );
+    }
+
+    // Stores Collection
+    match /stores/{storeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn(); // For demo, let all signed-in users add stores
+    }
+
+    // Offers Collection
+    match /offers/{offerId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && isValidOffer(incoming())
+        && exists(/databases/$(database)/documents/stores/$(incoming().storeId)); // Relational check
+      
+      allow update: if isSignedIn() && (
+        // Action: Self Update (Creator)
+        (isOwner(existing().creatorId) && isValidOffer(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'price', 'category', 'photoUrl', 'expiresAt'])) ||
+        // Action: Community Vote (Only vote fields change, including expiration renewal and reports)
+        (incoming().diff(existing()).affectedKeys().hasAny(['upVotes', 'downVotes', 'signal', 'expiresAt', 'reports']) && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['upVotes', 'downVotes', 'signal', 'expiresAt', 'reports']))
+      );
+    }
+
+    // Verifications Subcollection
+    match /offers/{offerId}/verifications/{verificationId} {
+      allow read: if isSignedIn();
+      // verificationId should be userId to enforce one vote per user
+      allow create: if isOwner(verificationId) && isValidVerification(incoming(), offerId);
+    }
+  }
+}

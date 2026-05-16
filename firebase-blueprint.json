@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account data and gamification stats",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "xp": { "type": "integer" },
+        "level": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "xp", "level", "createdAt"]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "Establishment where offers are found.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "neighborhood": { "type": "string", "enum": ["Centro", "UFV", "Ramos", "João Brás", "Clélia", "Outros"] },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["name", "location", "neighborhood"]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Real-time price monitoring data",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string" },
+        "storeName": { "type": "string" },
+        "productName": { "type": "string" },
+        "price": { "type": "number" },
+        "category": { "type": "string", "enum": ["Alimentação", "Bebidas", "Higiene", "Outros"] },
+        "neighborhood": { "type": "string", "enum": ["Centro", "UFV", "Ramos", "João Brás", "Clélia", "Outros"] },
+        "photoUrl": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "signal": { "type": "string", "enum": ["green", "yellow", "grey"] },
+        "upVotes": { "type": "integer" },
+        "downVotes": { "type": "integer" },
+        "reports": { "type": "integer" }
+      },
+      "required": ["storeId", "productName", "price", "creatorId", "createdAt", "signal", "neighborhood", "reports"]
+    },
+    "Verification": {
+      "title": "Verification",
+      "description": "Community validation of an offer",
+      "type": "object",
+      "properties": {
+        "offerId": { "type": "string" },
+        "userId": { "type": "string" },
+        "vote": { "type": "string", "enum": ["up", "down", "out"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["offerId", "userId", "vote", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/stores/{storeId}": {
+      "schema": "Store",
+      "description": "Commercial points"
+    },
+    "/offers/{offerId}": {
+      "schema": "Offer",
+      "description": "Active and past offers"
+    },
+    "/offers/{offerId}/verifications/{verificationId}": {
+      "schema": "Verification",
+      "description": "Community verifications for a specific offer"
+    }
+  }
+}
